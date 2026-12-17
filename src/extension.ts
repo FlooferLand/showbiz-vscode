@@ -1,14 +1,18 @@
 import * as vscode from "vscode";
 import * as paths from "path";
-import { LanguageClient, LanguageClientOptions, ServerOptions } from "vscode-languageclient/node";
+import { LanguageClient, LanguageClientOptions, RevealOutputChannelOn, ServerOptions } from "vscode-languageclient/node";
 import { Nullable } from "./global";
 import { Java } from "./java";
+import { Log } from "./log";
 
-let client: Nullable<LanguageClient> = null;
+let client: LanguageClient | undefined = undefined
+export let output: vscode.OutputChannel | undefined = undefined
 
 export async function activate(ctx: vscode.ExtensionContext) {
-    await testJava();
+    output = vscode.window.createOutputChannel("showbiz", "bitsmap")
 
+    // Java
+    await testJava();
     const java = Java.found
     if (java) {
         const jarPath = ctx.asAbsolutePath(paths.join("data", "bin", "server.jar"));
@@ -17,7 +21,9 @@ export async function activate(ctx: vscode.ExtensionContext) {
             debug: { command: java.path, args: ["-jar", jarPath] }
         };
         const clientOptions: LanguageClientOptions = {
-            documentSelector: [{ scheme: "file", language: "bitsmap" }]
+            documentSelector: [{ scheme: "file", language: "bitsmap" }],
+            outputChannelName: `${output.name} [LSP]`,
+            revealOutputChannelOn: RevealOutputChannelOn.Error
         };
 
         client = new LanguageClient("showbiz", "Showbiz LSP", serverOptions, clientOptions);
@@ -26,20 +32,21 @@ export async function activate(ctx: vscode.ExtensionContext) {
 }
 
 export async function deactivate() {
-    if (client != null) {
-        await client.stop();
-        client = null;
-    }
+    await client?.stop()
+    client = undefined
+
+    await output?.dispose()
+    output = undefined
 }
 
-/**Complains about Java if it's not found */
+/** Complains about Java if it's not found */
 async function testJava() {
     const endBit = "You can also select a Java version in the settings"
     const downloadJava = `Download Java ${Java.targetVersion}`;
     const java = await Java.search();
     if (!java) {
         const message = "No Java was found. The Showbiz extension needs Java for it's language server. " + endBit;
-        vscode.window.showErrorMessage(message, downloadJava).then(selection => {
+        Log.error(message, downloadJava).then(selection => {
             if (selection === downloadJava) {
                 vscode.env.openExternal(vscode.Uri.parse(Java.downloadUrl));
             }
@@ -49,7 +56,7 @@ async function testJava() {
 
     if (!java.version.startsWith(Java.targetVersion.toString())) {
         const message = `Java ${java.version} was found, but Showbiz needs ${Java.targetVersion}. You may run into issues using '${java.path}'. ${endBit}`;
-        vscode.window.showWarningMessage(message, downloadJava).then(selection => {
+        Log.warn(message, downloadJava).then(selection => {
             if (selection === downloadJava) {
                 vscode.env.openExternal(vscode.Uri.parse(Java.downloadUrl));
             }

@@ -3,13 +3,22 @@ import * as vscode from "vscode";
 import { Nullable } from "./global";
 import { execFile } from "child_process";
 import { promisify } from "util";
+import { Log } from "./log";
 
 const javaExeName = process.platform === "win32" ? "java.exe" : "java"
 
-export interface JavaInfo {
-    path: string;
-    version: string;
-    brand: Nullable<string>;
+export class JavaInfo {
+    path: string = "";
+    version: string = "";
+    brand: Nullable<string> = null;
+    constructor(path: string, version: string, brand: Nullable<string> = null) {
+        this.path = path
+        this.version = version
+        this.brand = brand
+    }
+    toString(): string {
+        return `${this.brand} ${this.version} (${this.path})`
+    }
 }
 
 export abstract class Java {
@@ -28,12 +37,17 @@ export abstract class Java {
     static async search(): Promise<Nullable<JavaInfo>> {
         Java.found = null;
         for (const option of options()) {
-            console.debug("Found potential Java path", option)
+            Log.info(`Found potential Java path: ${option}`);
             const java = await Java.get(option);
             if (java) {
                 Java.found = java;
                 break;
             }
+        }
+        if (Java.found != null) {
+            Log.info(`Found Java ${Java.found}`);
+        } else {
+            Log.info("No Java found");
         }
         return Java.found;
     }
@@ -51,7 +65,7 @@ export abstract class Java {
             const version = /version "([^"]+)"/.exec(text)?.[1];
             if (!version) return null;
             const brand = /^(\S+)\s+version/m.exec(text)?.[1] ?? null;
-            return { path: executable, version, brand };
+            return new JavaInfo(executable, version, brand);
         } catch {
             return null;
         }
