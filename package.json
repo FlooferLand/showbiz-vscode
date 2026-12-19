@@ -2,7 +2,7 @@
     "name": "showbiz",
     "displayName": "Showbiz",
     "description": "Adds some utilities for working with the Showbiz Minecraft mod",
-    "version": "1.2.6",
+    "version": "1.2.7",
     "engines": {
         "vscode": "^1.150.0"
     },
